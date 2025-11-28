@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Frame Tool Pro (Layers Fixed)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f0f2f5; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        /* CANVAS - RESPONSIVE */
+        canvas {
+            max-height: 75vh; 
+            max-width: 100%;
+            width: auto;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12); border: 1px solid #ddd;
+            background-image: linear-gradient(45deg, #e0e0e0 25%, transparent 25%), linear-gradient(-45deg, #e0e0e0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e0e0e0 75%), linear-gradient(-45deg, transparent 75%, #e0e0e0 75%);
+            background-size: 20px 20px; background-color: white;
+            border-radius: 4px;
+        }
+
+        .preview-section { background-color: #f0f2f5; padding-bottom: 15px; position: sticky; top: 0; z-index: 100; border-bottom: 1px solid #dcdcdc; }
+        .controls-section { padding-bottom: 150px; }
+
+        /* DROPDOWN & LISTS - FIXED SCROLLING */
+        .dropdown-menu { 
+            max-height: 300px; 
+            overflow-y: auto; 
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2); 
+            z-index: 9999;
+        }
+        .dropdown-item { cursor: pointer; padding: 10px 15px; border-bottom: 1px solid #f8f9fa; display: flex; justify-content: space-between; align-items: center; }
+        .dropdown-item:active { background-color: #e7f1ff; }
+        
+        .delete-btn { color: #dc3545; background: rgba(220, 53, 69, 0.1); padding: 5px 10px; border-radius: 5px; }
+        .delete-btn:hover { background-color: #dc3545; color: white; }
+
+        /* LAYER ITEMS */
+        .layer-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 8px 12px; margin-bottom: 6px;
+            background: #fff; border: 1px solid #dee2e6; border-radius: 6px;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .layer-item:hover { background: #f8f9fa; }
+        .layer-item.active-layer { border: 2px solid #0d6efd; background-color: #e7f1ff; }
+        .layer-name { font-weight: 600; font-size: 0.9rem; }
+
+        .accordion-button:not(.collapsed) { background-color: #e7f1ff; color: #0d6efd; }
+        
+        .accordion-item { 
+            border: none; margin-bottom: 10px; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05); 
+            border-radius: 8px !important; 
+            overflow: visible !important; 
+        }
+        .accordion-body { overflow: visible !important; }
+
+        .range-label { font-size: 0.75rem; color: #666; font-weight: 600; margin-bottom: 2px; display: block; }
+        .range-value { font-size: 0.8rem; font-weight: bold; color: #0d6efd; }
+        .btn-tiny { padding: 0px 6px; font-size: 0.7rem; border: 1px solid #ccc; background: #fff; border-radius: 4px; }
+        
+        /* STATUS */
+        .status-text { font-size: 0.85rem; font-weight: bold; margin-left: 10px; opacity: 0; transition: opacity 0.3s; }
+        .show-status { opacity: 1; }
+        .text-ok { color: #198754; } .text-err { color: #dc3545; }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid">
+    <div class="row">
+        
+        <div class="col-lg-7 order-1 order-lg-2 preview-section text-center pt-3">
+            <canvas id="mainCanvas" width="1080" height="1080"></canvas>
+            <div class="d-flex justify-content-center align-items-center mt-2 gap-3">
+                <span class="badge bg-secondary">1080 x 1080 px (Resized for View)</span>
+                <span id="systemStatus" class="badge bg-success">✅ System Ready</span>
+            </div>
+        </div>
+
+        <div class="col-lg-5 order-2 order-lg-1 controls-section pt-3">
+            
+            <div class="d-grid gap-2 mb-3">
+                <button class="btn btn-primary btn-lg fw-bold shadow-sm" onclick="downloadImage()">Download Image 📥</button>
+            </div>
+
+            <div class="accordion" id="mainAccordion">
+                
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#panelFrame">
+                            🖼️ Frame Manager
+                        </button>
+                    </h2>
+                    <div id="panelFrame" class="accordion-collapse collapse" data-bs-parent="#mainAccordion">
+                        <div class="accordion-body bg-white">
+                            <div class="input-group input-group-sm mb-1">
+                                <input type="text" class="form-control" id="newFrameName" placeholder="Name (e.g. Gold)">
+                                <input type="file" class="form-control" id="newFrameFile" accept=".png, .webp">
+                                <button class="btn btn-dark" onclick="addFrameInstant()">Add</button>
+                            </div>
+                            <div class="mb-2" style="height: 15px;"><span id="msgFrame" class="status-text"></span></div>
+                            <label class="small text-muted fw-bold">Active Frame</label>
+                            <div class="dropdown w-100">
+                                <button class="btn btn-outline-secondary w-100 text-start d-flex justify-content-between align-items-center dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                    <span id="frameBtnText">-- No Frame --</span>
+                                </button>
+                                <ul class="dropdown-menu w-100" id="frameListContainer"></ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#panelProduct">
+                            📸 Product Photo
+                        </button>
+                    </h2>
+                    <div id="panelProduct" class="accordion-collapse collapse" data-bs-parent="#mainAccordion">
+                        <div class="accordion-body bg-white">
+                            <input class="form-control mb-3" type="file" id="productInput" accept="image/*">
+                            <div class="d-flex justify-content-between"><span class="range-label">ZOOM</span><span id="disp_productScale" class="range-value">100%</span></div>
+                            <input type="range" class="form-range mb-2" id="productScale" min="10" max="250" value="100">
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <div class="d-flex justify-content-between"><span class="range-label">MOVE X</span><button class="btn-tiny" onclick="resetPos('product')">Reset</button></div>
+                                    <input type="range" class="form-range" id="productX" min="-540" max="540" value="0">
+                                </div>
+                                <div class="col-6">
+                                    <div class="d-flex justify-content-between"><span class="range-label">MOVE Y</span></div>
+                                    <input type="range" class="form-range" id="productY" min="-540" max="540" value="0">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#panelLogo">
+                            🏢 Brand Logo
+                        </button>
+                    </h2>
+                    <div id="panelLogo" class="accordion-collapse collapse" data-bs-parent="#mainAccordion">
+                        <div class="accordion-body bg-white">
+                            <input class="form-control mb-3" type="file" id="logoInput" accept="image/*">
+                            <div class="d-flex justify-content-between"><span class="range-label">ZOOM / SCALE</span><span id="disp_logoScale" class="range-value">50%</span></div>
+                            <input type="range" class="form-range mb-2" id="logoScale" min="5" max="150" value="50">
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <div class="d-flex justify-content-between"><span class="range-label">MOVE X</span><button class="btn-tiny" onclick="resetPos('logo')">Reset</button></div>
+                                    <input type="range" class="form-range" id="logoX" min="-540" max="540" value="0">
+                                </div>
+                                <div class="col-6">
+                                    <div class="d-flex justify-content-between"><span class="range-label">MOVE Y</span></div>
+                                    <input type="range" class="form-range" id="logoY" min="-540" max="540" value="0">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#panelWatermark">
+                            💧 Watermarks
+                        </button>
+                    </h2>
+                    <div id="panelWatermark" class="accordion-collapse collapse" data-bs-parent="#mainAccordion">
+                        <div class="accordion-body bg-white">
+                            <div class="input-group input-group-sm mb-1">
+                                <input type="text" class="form-control" id="newWatermarkName" placeholder="Name">
+                                <input type="file" class="form-control" id="newWatermarkFile" accept=".png">
+                                <button class="btn btn-secondary" onclick="addWatermarkToLibrary()">Save</button>
+                            </div>
+                            <div class="mb-2" style="height: 15px;"><span id="msgWatermark" class="status-text"></span></div>
+                            <div class="dropdown w-100 mb-3">
+                                <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center dropdown-toggle fw-bold" type="button" data-bs-toggle="dropdown">
+                                    <span>➕ Add Watermark Layer</span>
+                                </button>
+                                <ul class="dropdown-menu w-100" id="watermarkLibContainer"></ul>
+                            </div>
+                            <label class="small text-muted fw-bold mb-1">Active Layers</label>
+                            <div id="activeLayersList" class="mb-3" style="min-height: 20px;">
+                                <div class="text-muted small fst-italic p-2 border rounded text-center">No watermarks active</div>
+                            </div>
+                            <div id="layerControls" style="display:none; border-top: 1px solid #eee; padding-top:10px;">
+                                <div class="d-flex justify-content-between mb-2"><strong class="small text-primary" id="editingLayerName">Editing: ...</strong></div>
+                                <div class="row g-2">
+                                    <div class="col-6"><div class="d-flex justify-content-between"><span class="range-label">OPACITY</span><span class="range-value" id="disp_wmOpacity">50%</span></div><input type="range" class="form-range" id="wmOpacity" min="0" max="100" value="50" oninput="updateCurrentLayer('opacity', this.value)"></div>
+                                    <div class="col-6"><div class="d-flex justify-content-between"><span class="range-label">SIZE</span><span class="range-value" id="disp_wmSize">100%</span></div><input type="range" class="form-range" id="wmSize" min="5" max="200" value="100" oninput="updateCurrentLayer('size', this.value)"></div>
+                                    <div class="col-6"><div class="d-flex justify-content-between"><span class="range-label">POS X</span></div><input type="range" class="form-range" id="wmX" min="0" max="1080" value="540" oninput="updateCurrentLayer('x', this.value)"></div>
+                                    <div class="col-6"><div class="d-flex justify-content-between"><span class="range-label">POS Y</span></div><input type="range" class="form-range" id="wmY" min="0" max="1080" value="540" oninput="updateCurrentLayer('y', this.value)"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#panelText">
+                            ✍️ Text & Price
+                        </button>
+                    </h2>
+                    <div id="panelText" class="accordion-collapse collapse show" data-bs-parent="#mainAccordion">
+                        <div class="accordion-body bg-white">
+                            <div class="d-flex align-items-center justify-content-between border-bottom pb-1 mb-2">
+                                <h6 class="m-0">Product Code</h6>
+                                <input type="color" class="form-control form-control-sm" id="codeColor" value="#000000" style="width:40px; height:25px;">
+                            </div>
+                            <input type="text" class="form-control mb-2 fw-bold" id="codeText" placeholder="Code (e.g. A-101)">
+                            <div class="row g-2 mb-4">
+                                <div class="col-12"><div class="d-flex justify-content-between"><span class="range-label">FONT SIZE</span><span id="disp_codeSize" class="range-value">60</span></div><input type="range" class="form-range" id="codeSize" min="10" max="200" value="60"></div>
+                                <div class="col-6"><div class="d-flex justify-content-between"><span class="range-label">POS X</span><button class="btn-tiny" onclick="centerX('codeX')">Center</button></div><input type="range" class="form-range" id="codeX" min="0" max="1080" value="50"></div>
+                                <div class="col-6"><div class="d-flex justify-content-between"><span class="range-label">POS Y</span></div><input type="range" class="form-range" id="codeY" min="0" max="1080" value="100"></div>
+                            </div>
+
+                            <div class="d-flex align-items-center justify-content-between border-bottom pb-1 mb-2">
+                                <h6 class="m-0">Price & Currency</h6>
+                                <input type="color" class="form-control form-control-sm" id="priceColor" value="#000000" style="width:40px; height:25px;">
+                            </div>
+                            <div class="input-group mb-2">
+                                <input type="text" class="form-control" id="currencySymbol" value="$" style="max-width: 70px; text-align: center;" placeholder="Sym">
+                                <input type="number" class="form-control fw-bold" id="priceAmount" placeholder="0.00">
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-12"><div class="d-flex justify-content-between"><span class="range-label">FONT SIZE</span><span id="disp_priceSize" class="range-value">80</span></div><input type="range" class="form-range" id="priceSize" min="10" max="300" value="80"></div>
+                                <div class="col-6"><div class="d-flex justify-content-between"><span class="range-label">POS X</span><button class="btn-tiny" onclick="centerX('priceX')">Center</button></div><input type="range" class="form-range" id="priceX" min="0" max="1080" value="750"></div>
+                                <div class="col-6"><div class="d-flex justify-content-between"><span class="range-label">POS Y</span></div><input type="range" class="form-range" id="priceY" min="0" max="1080" value="1000"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#panelFooter">
+                            👣 Footer & Socials
+                        </button>
+                    </h2>
+                    <div id="panelFooter" class="accordion-collapse collapse" data-bs-parent="#mainAccordion">
+                        <div class="accordion-body bg-white">
+                            
+                            <div class="row mb-3">
+                                <div class="col-6">
+                                    <label class="range-label">ICON COLOR</label>
+                                    <input type="color" class="form-control form-control-sm w-100" id="footerIconColor" value="#0d6efd">
+                                </div>
+                                <div class="col-6">
+                                    <label class="range-label">TEXT COLOR</label>
+                                    <input type="color" class="form-control form-control-sm w-100" id="footerTextColor" value="#333333">
+                                </div>
+                            </div>
+
+                            <div class="mb-2">
+                                <div class="input-group input-group-sm mb-1">
+                                    <span class="input-group-text" style="width:35px">🌐</span>
+                                    <input type="text" class="form-control" id="footerWeb" placeholder="website.com">
+                                </div>
+                                <div class="input-group input-group-sm mb-1">
+                                    <span class="input-group-text" style="width:35px">📧</span>
+                                    <input type="text" class="form-control" id="footerEmail" placeholder="email@com">
+                                </div>
+                                <div class="input-group input-group-sm mb-1">
+                                    <span class="input-group-text" style="width:35px">📞</span>
+                                    <input type="text" class="form-control" id="footerPhone" placeholder="+123456789">
+                                </div>
+                            </div>
+                            
+                            <hr class="my-2">
+                            <label class="small text-muted fw-bold mb-1">Social Media</label>
+                            <div class="mb-2">
+                                <div class="input-group input-group-sm mb-1">
+                                    <span class="input-group-text" style="width:35px">📸</span>
+                                    <input type="text" class="form-control" id="footerInsta" placeholder="Instagram">
+                                </div>
+                                <div class="input-group input-group-sm mb-1">
+                                    <span class="input-group-text" style="width:35px">📘</span>
+                                    <input type="text" class="form-control" id="footerFb" placeholder="Facebook">
+                                </div>
+                                <div class="input-group input-group-sm mb-1">
+                                    <span class="input-group-text" style="width:35px">▶️</span>
+                                    <input type="text" class="form-control" id="footerYt" placeholder="YouTube">
+                                </div>
+                                <div class="input-group input-group-sm mb-1">
+                                    <span class="input-group-text" style="width:35px">✖️</span>
+                                    <input type="text" class="form-control" id="footerTwitter" placeholder="Twitter/X">
+                                </div>
+                            </div>
+
+                            <div class="row g-2 mt-3">
+                                <div class="col-12"><div class="d-flex justify-content-between"><span class="range-label">VERTICAL POS (Y)</span><span id="disp_footerY" class="range-value">1000</span></div><input type="range" class="form-range" id="footerY" min="0" max="1080" value="1030"></div>
+                                <div class="col-6"><div class="d-flex justify-content-between"><span class="range-label">FONT SIZE</span><span id="disp_footerSize" class="range-value">24</span></div><input type="range" class="form-range" id="footerSize" min="10" max="80" value="24"></div>
+                                <div class="col-6"><div class="d-flex justify-content-between"><span class="range-label">SPACING</span><span id="disp_footerGap" class="range-value">30</span></div><input type="range" class="form-range" id="footerGap" min="10" max="100" value="30"></div>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+            </div> <div class="mt-4 text-center">
+                 <button class="btn btn-sm btn-outline-danger" onclick="clearAllData()">⚠️ Factory Reset</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // --- DB SETUP ---
+    const DB_NAME = "ClickOnlyDB_v3";
+    const DB_VERSION = 1;
+    let db, bsCollapseList = {};
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Arrays & State
+    let frameList=[], watermarkLib=[], activeLayers = []; 
+    let activeFrameImg=null, activeProductImg=null, activeLogoImg=null;
+    let selFrameIdx = -1, selectedLayerIndex = -1;
+
+    // --- 1. INIT ---
+    window.onload = function() {
+        // Init Collapses
+        ['panelFrame', 'panelProduct', 'panelLogo', 'panelWatermark', 'panelText', 'panelFooter'].forEach(id => {
+            bsCollapseList[id] = new bootstrap.Collapse(document.getElementById(id), { toggle: false });
+        });
+        
+        // Load Settings
+        const inputsToLoad = [
+            'selFrameIdx', 'currencySymbol', 
+            'footerWeb', 'footerEmail', 'footerPhone', 
+            'footerInsta', 'footerFb', 'footerYt', 'footerTwitter',
+            'footerIconColor', 'footerTextColor', 'footerY', 'footerSize', 'footerGap'
+        ];
+        inputsToLoad.forEach(key => {
+            const saved = localStorage.getItem(key);
+            if(saved !== null) {
+                if(key === 'selFrameIdx') selFrameIdx = parseInt(saved);
+                else {
+                    const el = document.getElementById(key);
+                    if(el) el.value = saved;
+                }
+            }
+        });
+
+        initDB();
+    };
+
+    function initDB() {
+        const r = indexedDB.open(DB_NAME, DB_VERSION);
+        r.onupgradeneeded = e => {
+            db = e.target.result;
+            if(!db.objectStoreNames.contains('frames')) db.createObjectStore('frames', {keyPath:'id', autoIncrement:true});
+            if(!db.objectStoreNames.contains('watermarks')) db.createObjectStore('watermarks', {keyPath:'id', autoIncrement:true});
+        };
+        r.onsuccess = e => { db = e.target.result; loadAllData(); };
+        r.onerror = () => console.log('DB Error');
+    }
+
+    // --- 2. LOAD DATA ---
+    function loadAllData() {
+        db.transaction(['frames'],'readonly').objectStore('frames').getAll().onsuccess = e => {
+            frameList = e.target.result || [];
+            if(selFrameIdx >= frameList.length) selFrameIdx = -1;
+            selectFrame(selFrameIdx, false); 
+        };
+        db.transaction(['watermarks'],'readonly').objectStore('watermarks').getAll().onsuccess = e => {
+            watermarkLib = e.target.result || [];
+            renderWatermarkLib();
+        };
+    }
+
+    // --- 3. LOGIC FOR FRAMES, LAYERS ---
+    function renderFrameDropdown() {
+        const cont = document.getElementById('frameListContainer'); cont.innerHTML = '';
+        const li0 = document.createElement('li');
+        li0.innerHTML = `<div class="dropdown-item ${selFrameIdx===-1?'active-selected':''}" onclick="selectFrame(-1,true)">-- None --</div>`;
+        cont.appendChild(li0);
+        frameList.forEach((item, idx) => {
+            const li = document.createElement('li');
+            li.innerHTML = `<div class="dropdown-item ${selFrameIdx===idx?'active-selected':''}" onclick="selectFrame(${idx},true)"><span>${item.name}</span><span class="delete-btn" onclick="event.stopPropagation(); deleteFrame(${idx})">🗑️</span></div>`;
+            cont.appendChild(li);
+        });
+    }
+
+    function selectFrame(idx, saveToMemory) {
+        selFrameIdx = idx;
+        document.getElementById('frameBtnText').innerText = idx===-1 ? "-- No Frame --" : frameList[idx].name;
+        if(idx===-1) { activeFrameImg=null; draw(); }
+        else { const i=new Image(); i.onload=()=>{activeFrameImg=i; draw();}; i.src=frameList[idx].image; }
+        if(saveToMemory) localStorage.setItem('selFrameIdx', idx); 
+        renderFrameDropdown();
+    }
+
+    function renderWatermarkLib() {
+        const cont = document.getElementById('watermarkLibContainer'); cont.innerHTML = '';
+        if(watermarkLib.length === 0) { cont.innerHTML = '<li class="dropdown-item text-muted">No saved watermarks</li>'; return; }
+        watermarkLib.forEach((item, idx) => {
+            const li = document.createElement('li');
+            li.innerHTML = `<div class="dropdown-item"><span onclick="addLayer(${idx})">${item.name} (Add)</span><span class="delete-btn" onclick="deleteWatermarkLib(${idx})">🗑️</span></div>`;
+            cont.appendChild(li);
+        });
+    }
+
+    function addLayer(libIndex) {
+        const libItem = watermarkLib[libIndex]; const img = new Image();
+        img.onload = () => {
+            activeLayers.push({ img: img, name: libItem.name, x: 540-(img.width/2), y: 540-(img.height/2), size: 100, opacity: 50 });
+            renderLayerList(); activateLayer(activeLayers.length - 1); draw();
+        }; img.src = libItem.image;
+    }
+
+    function renderLayerList() {
+        const cont = document.getElementById('activeLayersList'); cont.innerHTML = '';
+        if(activeLayers.length === 0) { cont.innerHTML = '<div class="text-muted small fst-italic p-2 border rounded text-center">No watermarks active</div>'; document.getElementById('layerControls').style.display='none'; return; }
+        activeLayers.forEach((layer, idx) => {
+            const div = document.createElement('div'); div.className = `layer-item ${selectedLayerIndex === idx ? 'active-layer' : ''}`; div.onclick = () => activateLayer(idx);
+            div.innerHTML = `<span class="layer-name">${layer.name}</span><span class="delete-btn" onclick="event.stopPropagation(); removeLayer(${idx})">❌</span>`;
+            cont.appendChild(div);
+        });
+    }
+
+    function activateLayer(idx) {
+        selectedLayerIndex = idx; renderLayerList();
+        if(idx >= 0 && idx < activeLayers.length) {
+            const l = activeLayers[idx]; document.getElementById('layerControls').style.display = 'block'; document.getElementById('editingLayerName').innerText = `Editing: ${l.name}`;
+            document.getElementById('wmOpacity').value = l.opacity; document.getElementById('disp_wmOpacity').innerText = l.opacity + '%';
+            document.getElementById('wmSize').value = l.size; document.getElementById('disp_wmSize').innerText = l.size + '%';
+            document.getElementById('wmX').value = l.x; document.getElementById('wmY').value = l.y;
+        } else document.getElementById('layerControls').style.display = 'none';
+    }
+
+    function removeLayer(idx) { activeLayers.splice(idx, 1); selectedLayerIndex = -1; renderLayerList(); draw(); }
+    function updateCurrentLayer(prop, val) {
+        if(selectedLayerIndex === -1) return;
+        const l = activeLayers[selectedLayerIndex]; l[prop] = parseInt(val);
+        if(prop === 'opacity') document.getElementById('disp_wmOpacity').innerText = val + '%';
+        if(prop === 'size') document.getElementById('disp_wmSize').innerText = val + '%';
+        draw();
+    }
+
+    function addFrameInstant() {
+        const n = document.getElementById('newFrameName').value, f = document.getElementById('newFrameFile').files[0];
+        if(!n || !f) return; const r = new FileReader(); r.onload = e => {
+            const newItem = { name: n, image: e.target.result }; frameList.push(newItem);
+            selectFrame(frameList.length - 1, true);
+            db.transaction(['frames'],'readwrite').objectStore('frames').add(newItem).oncomplete=()=>{document.getElementById('newFrameName').value="";document.getElementById('newFrameFile').value="";};
+        }; r.readAsDataURL(f);
+    }
+    function addWatermarkToLibrary() {
+        const n = document.getElementById('newWatermarkName').value, f = document.getElementById('newWatermarkFile').files[0];
+        if(!n || !f) return; const r = new FileReader(); r.onload = e => {
+            const newItem = { name: n, image: e.target.result }; watermarkLib.push(newItem); renderWatermarkLib();
+            db.transaction(['watermarks'],'readwrite').objectStore('watermarks').add(newItem).oncomplete=()=>{document.getElementById('newWatermarkName').value="";document.getElementById('newWatermarkFile').value="";};
+        }; r.readAsDataURL(f);
+    }
+    function deleteFrame(idx) { if(confirm("Del?")) { db.transaction(['frames'],'readwrite').objectStore('frames').delete(frameList[idx].id).oncomplete=()=>{if(selFrameIdx===idx)selectFrame(-1,true);loadAllData();};}}
+    function deleteWatermarkLib(idx) { if(confirm("Del?")) { db.transaction(['watermarks'],'readwrite').objectStore('watermarks').delete(watermarkLib[idx].id).oncomplete=()=>{watermarkLib.splice(idx,1);renderWatermarkLib();};}}
+    function clearAllData() { if(confirm("Reset?")) { indexedDB.deleteDatabase(DB_NAME); localStorage.clear(); location.reload(); } }
+    
+    function centerX(elId) { document.getElementById(elId).value = 540; draw(); }
+    function resetPos(type) { 
+        document.getElementById(type+'X').value = 0; 
+        document.getElementById(type+'Y').value = 0; 
+        draw(); 
+    }
+
+    // --- DRAW ---
+    document.getElementById('productInput').addEventListener('change', e => { if(e.target.files[0]) { const r = new FileReader(); r.onload=ev=>{ const i=new Image(); i.onload=()=>{activeProductImg=i; draw();}; i.src=ev.target.result; }; r.readAsDataURL(e.target.files[0]); } });
+    document.getElementById('logoInput').addEventListener('change', e => { if(e.target.files[0]) { const r = new FileReader(); r.onload=ev=>{ const i=new Image(); i.onload=()=>{activeLogoImg=i; draw();}; i.src=ev.target.result; }; r.readAsDataURL(e.target.files[0]); } });
+
+    document.querySelectorAll('input').forEach(i => {
+        if(i.type==='file') return;
+        i.addEventListener('input', function() {
+            // Auto Save Footer Inputs
+            if(this.id.startsWith('footer') || this.id === 'currencySymbol') localStorage.setItem(this.id, this.value);
+            
+            const d = document.getElementById('disp_'+this.id);
+            if(d) d.innerText = this.value + (this.id.includes('Scale')||this.id.includes('Size')?'%':'');
+            draw();
+        });
+        if(i.type === 'text' || i.type === 'number') i.addEventListener('keyup', draw);
+    });
+
+    // --- ICONS DRAWING LOGIC ---
+    function drawIcon(ctx, type, x, y, size, color) {
+        ctx.fillStyle = color;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = size/10;
+        ctx.beginPath();
+        
+        if (type === 'web') {
+            ctx.arc(x + size/2, y + size/2, size/2, 0, Math.PI * 2); ctx.fill(); 
+            ctx.strokeStyle = '#fff'; ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(x+size/2, y+size/2, size/5, size/2, 0, 0, Math.PI*2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x, y+size/2); ctx.lineTo(x+size, y+size/2); ctx.stroke();
+        } else if (type === 'email') {
+            ctx.roundRect(x, y + size*0.2, size, size*0.6, size*0.1); ctx.fill();
+            ctx.strokeStyle = '#fff'; 
+            ctx.beginPath(); ctx.moveTo(x, y+size*0.2); ctx.lineTo(x+size/2, y+size*0.6); ctx.lineTo(x+size, y+size*0.2); ctx.stroke();
+        } else if (type === 'phone') {
+            ctx.roundRect(x + size*0.2, y, size*0.6, size, size*0.1); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x+size*0.5, y+size*0.85, size*0.05, 0, Math.PI*2); ctx.fill();
+        } else if (type === 'insta') {
+            // Instagram: Rounded rect outline, Circle outline, Dot
+            ctx.lineWidth = size/8;
+            ctx.roundRect(x, y, size, size, size*0.25); ctx.stroke();
+            ctx.beginPath(); ctx.arc(x+size/2, y+size/2, size*0.25, 0, Math.PI*2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(x+size*0.75, y+size*0.25, size*0.06, 0, Math.PI*2); ctx.fill();
+        } else if (type === 'fb') {
+            // Facebook: Circle with f
+            ctx.arc(x+size/2, y+size/2, size/2, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#fff'; 
+            ctx.font = `bold ${size*0.8}px Arial`; ctx.textAlign='center'; ctx.fillText('f', x+size*0.5, y+size*0.75);
+        } else if (type === 'yt') {
+            // YouTube: Rounded Rect + Triangle
+            ctx.roundRect(x, y+size*0.15, size, size*0.7, size*0.2); ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.beginPath(); ctx.moveTo(x+size*0.4, y+size*0.35); ctx.lineTo(x+size*0.65, y+size*0.5); ctx.lineTo(x+size*0.4, y+size*0.65); ctx.fill();
+        } else if (type === 'twitter') {
+            // X / Twitter
+            ctx.lineWidth = size/6;
+            ctx.beginPath(); ctx.moveTo(x+size*0.2, y+size*0.2); ctx.lineTo(x+size*0.8, y+size*0.8); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x+size*0.8, y+size*0.2); ctx.lineTo(x+size*0.2, y+size*0.8); ctx.stroke();
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0,0,canvas.width,canvas.height); ctx.fillStyle="#fff"; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+        // LAYER 1: Product
+        if(activeProductImg) {
+            const z = parseInt(document.getElementById('productScale').value)/100;
+            const offX = parseInt(document.getElementById('productX').value); const offY = parseInt(document.getElementById('productY').value);
+            const sc = Math.min(canvas.width/activeProductImg.width, canvas.height/activeProductImg.height) * z;
+            const w = activeProductImg.width * sc, h = activeProductImg.height * sc;
+            ctx.drawImage(activeProductImg, (canvas.width-w)/2 + offX, (canvas.height-h)/2 + offY, w, h);
+        } else { ctx.fillStyle="#f8f9fa"; ctx.fillRect(0,0,canvas.width,canvas.height); ctx.fillStyle="#ccc"; ctx.font="40px Segoe UI"; ctx.textAlign="center"; ctx.fillText("No Product Image", 540, 540); ctx.textAlign="left"; }
+
+        // LAYER 2: Brand Logo
+        if(activeLogoImg) {
+            const z = parseInt(document.getElementById('logoScale').value)/100;
+            const offX = parseInt(document.getElementById('logoX').value); const offY = parseInt(document.getElementById('logoY').value);
+            const sc = Math.min(canvas.width/activeLogoImg.width, canvas.height/activeLogoImg.height) * z;
+            const w = activeLogoImg.width * sc, h = activeLogoImg.height * sc;
+            ctx.drawImage(activeLogoImg, (canvas.width-w)/2 + offX, (canvas.height-h)/2 + offY, w, h);
+        }
+
+        // LAYER 3: Watermarks (Behind Frame)
+        activeLayers.forEach(l => {
+            ctx.globalAlpha = l.opacity / 100; const s = l.size / 100;
+            ctx.drawImage(l.img, l.x, l.y, l.img.width*s, l.img.height*s);
+            ctx.globalAlpha = 1.0;
+        });
+
+        // LAYER 4: Frame
+        if(activeFrameImg) ctx.drawImage(activeFrameImg, 0,0,1080,1080);
+
+        // LAYER 5: Text
+        const c = document.getElementById('codeText').value;
+        if(c) {
+            ctx.font = `bold ${document.getElementById('codeSize').value}px Arial`; 
+            ctx.fillStyle=document.getElementById('codeColor').value; 
+            ctx.fillText(c, parseInt(document.getElementById('codeX').value), parseInt(document.getElementById('codeY').value));
+        }
+        const p = document.getElementById('priceAmount').value;
+        if(p) {
+            ctx.font = `bold ${document.getElementById('priceSize').value}px Arial`; 
+            ctx.fillStyle=document.getElementById('priceColor').value; 
+            ctx.fillText(document.getElementById('currencySymbol').value + " " + p, parseInt(document.getElementById('priceX').value), parseInt(document.getElementById('priceY').value));
+        }
+
+        // LAYER 6: Footer
+        const web = document.getElementById('footerWeb').value;
+        const email = document.getElementById('footerEmail').value;
+        const phone = document.getElementById('footerPhone').value;
+        const insta = document.getElementById('footerInsta').value;
+        const fb = document.getElementById('footerFb').value;
+        const yt = document.getElementById('footerYt').value;
+        const tw = document.getElementById('footerTwitter').value;
+        
+        if(web || email || phone || insta || fb || yt || tw) {
+            const fY = parseInt(document.getElementById('footerY').value);
+            const fSize = parseInt(document.getElementById('footerSize').value);
+            const fGap = parseInt(document.getElementById('footerGap').value);
+            const iconColor = document.getElementById('footerIconColor').value;
+            const textColor = document.getElementById('footerTextColor').value;
+            
+            ctx.font = `bold ${fSize}px Arial`;
+            const iconSize = fSize * 1.2;
+            
+            // Measure total width
+            let totalW = 0;
+            const items = [
+                {type:'web', val:web}, {type:'email', val:email}, {type:'phone', val:phone},
+                {type:'insta', val:insta}, {type:'fb', val:fb}, {type:'yt', val:yt}, {type:'twitter', val:tw}
+            ];
+
+            items.forEach(i => {
+                if(i.val) {
+                    if(totalW > 0) totalW += fGap;
+                    totalW += iconSize + 10 + ctx.measureText(i.val).width;
+                }
+            });
+            
+            let curX = (canvas.width - totalW) / 2;
+            
+            items.forEach(i => {
+                if(i.val) {
+                    drawIcon(ctx, i.type, curX, fY - iconSize*0.8, iconSize, iconColor);
+                    ctx.fillStyle = textColor; 
+                    ctx.textAlign = 'left'; 
+                    ctx.fillText(i.val, curX + iconSize + 10, fY);
+                    curX += iconSize + 10 + ctx.measureText(i.val).width + fGap;
+                }
+            });
+        }
+    }
+
+    function downloadImage() { const a=document.createElement('a'); a.download=`${document.getElementById('codeText').value||'img'}.png`; a.href=canvas.toDataURL(); a.click(); }
+</script>
+</body>
+                                                                                                                                         </html>
